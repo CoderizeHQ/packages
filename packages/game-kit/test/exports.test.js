@@ -8,12 +8,14 @@ vi.mock('@capacitor/core', () => ({
 }))
 
 const SUBPATHS = {
+  'age-signals': { file: 'ageSignals', exports: ['requestAgeSignal'] },
   'cloud-save': { file: 'cloudSave', exports: ['createCloudSave'] },
   haptics: { file: 'haptics', exports: ['buzz'] },
 }
 
 // Imported by name through the package's own exports map, as a game would.
 const MODULES = {
+  'age-signals': () => import('@coderizehq/game-kit/age-signals'),
   'cloud-save': () => import('@coderizehq/game-kit/cloud-save'),
   haptics: () => import('@coderizehq/game-kit/haptics'),
 }
@@ -49,6 +51,7 @@ describe('package exports', () => {
     expect(Object.keys(pkg.peerDependencies).sort()).toEqual(['@capacitor/core', '@capacitor/haptics'])
     expect(pkg.peerDependenciesMeta['@capacitor/haptics'].optional).toBe(true)
     expect(await read('cloudSave.js')).not.toMatch(/@capacitor\/haptics/)
+    expect(await read('ageSignals.js')).not.toMatch(/@capacitor\/haptics/)
   })
 })
 
@@ -89,5 +92,67 @@ describe('the Android plugin', () => {
     expect(gradle).toMatch(
       /project\.hasProperty\('playServicesGamesV2Version'\) \? rootProject\.ext\.playServicesGamesV2Version : '22\.1\.0'/,
     )
+  })
+})
+
+// The age signal plugin (AB 1043). Play's prompt is shown only where sharing is mandatory, and what Play answers
+// stays on the phone: Google allows it only for age-appropriate experiences and legal compliance.
+describe('the Age Signals plugin', () => {
+  const java = () => read('android/src/main/java/dev/coderize/agesignals/AgeSignalsPlugin.java')
+
+  it('is a Capacitor plugin named AgeSignals with the one call the JavaScript side makes', async () => {
+    const source = await java()
+    expect(source).toMatch(/^package dev\.coderize\.agesignals;$/m)
+    expect(source).toContain('@CapacitorPlugin(name = "AgeSignals")\npublic class AgeSignalsPlugin extends Plugin {')
+    expect(await read('ageSignals.js')).toContain("const PLUGIN_NAME = 'AgeSignals'")
+    const methods = [...source.matchAll(/@PluginMethod\s+public void (\w+)\(PluginCall call\)/g)].map((m) => m[1])
+    expect(methods).toEqual(['request'])
+  })
+
+  it('requests access only after Play says sharing is mandatory, then reads the signal', async () => {
+    const source = await java()
+    const features = source.indexOf('.getApplicableAgeFeatures(')
+    const gate = source.indexOf('applicable.contains(ApplicableAgeFeature.MANDATORY_SHARING)')
+    const access = source.indexOf('.requestAgeSignalsAccess(')
+    const check = source.indexOf('.checkAgeSignals(')
+    expect(features).toBeGreaterThan(-1)
+    expect(gate).toBeGreaterThan(features)
+    expect(access).toBeGreaterThan(gate)
+    expect(check).toBeGreaterThan(access)
+    for (const call of ['.getApplicableAgeFeatures(', '.requestAgeSignalsAccess(', '.checkAgeSignals(']) {
+      expect(source.split(call)).toHaveLength(2)
+    }
+  })
+
+  it('answers every failure instead of rejecting, so play never waits on it', async () => {
+    const source = await java()
+    expect(source).not.toMatch(/call\.reject\(/)
+    expect(source.match(/\.addOnFailureListener\(e -> answer\(call, "error", null\)\)/g)).toHaveLength(3)
+  })
+
+  it('logs nothing, sends nothing and keeps its state out of backups', async () => {
+    const source = await java()
+    expect(source).not.toMatch(/\b(Log|Logger|System\.out|printStackTrace|HttpURLConnection|URL|Socket)\b/)
+    expect(source).not.toMatch(/SharedPreferences|getFilesDir\(/)
+    expect(source).toContain('new File(getContext().getNoBackupFilesDir(), STATE_FILE)')
+    expect(source).not.toMatch(/\.installId\(\)/)
+  })
+
+  it('declares age-signals, taking the version from the game when it sets one', async () => {
+    const gradle = await read('android/build.gradle')
+    expect(gradle).toContain('implementation "com.google.android.play:age-signals:$playAgeSignalsVersion"')
+    expect(gradle).toMatch(
+      /project\.hasProperty\('playAgeSignalsVersion'\) \? rootProject\.ext\.playAgeSignalsVersion : '0\.0\.6'/,
+    )
+  })
+
+  it('publishes the plugins but not the standalone build', async () => {
+    const pkg = JSON.parse(await read('package.json'))
+    expect(pkg.files).not.toContain('android/settings.gradle')
+    expect(pkg.files).not.toContain('android/gradle.properties')
+    expect(pkg.files.filter((file) => file.startsWith('android/'))).toEqual([
+      'android/build.gradle',
+      'android/src/main/',
+    ])
   })
 })

@@ -1,12 +1,13 @@
-// The CloudSave Capacitor plugin. `cap sync android` adds this module to the game's build and
-// registers the plugin, because package.json names this folder under `capacitor.android.src`.
+// The CloudSave and AgeSignals Capacitor plugins. `cap sync android` adds this module to the game's
+// build and registers both, because package.json names this folder under `capacitor.android.src`.
 // Laid out like @capacitor/haptics 8.0.2, which builds in all three games today.
 //
 // Versions come from the game's android/variables.gradle when it sets them, so the plugin
 // and the game compile against the same Play Games SDK. The fallbacks match what the games
-// use today.
+// use today; age-signals falls back to its latest release (0.0.6, November 2026).
 ext {
     playServicesGamesV2Version = project.hasProperty('playServicesGamesV2Version') ? rootProject.ext.playServicesGamesV2Version : '22.1.0'
+    playAgeSignalsVersion = project.hasProperty('playAgeSignalsVersion') ? rootProject.ext.playAgeSignalsVersion : '0.0.6'
     androidxAppCompatVersion = project.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.1'
 }
 
@@ -48,4 +49,6 @@ dependencies {
     // Play Games sign-in and saved games. The game declares the same artifact for
     // PlayGamesSdk.initialize in MainActivity; Gradle resolves the two to one version.
     implementation "com.google.android.gms:play-services-games-v2:$playServicesGamesV2Version"
+    // Play Age Signals (AgeSignalsPlugin): the age signal California's AB 1043 makes apps request.
+    implementation "com.google.android.play:age-signals:$playAgeSignalsVersion"
 }

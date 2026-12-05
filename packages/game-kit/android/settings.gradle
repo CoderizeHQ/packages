@@ -1,0 +1,6 @@
+// Only for compiling the plugins on their own (CI's android job, or `gradle -p android compileReleaseJavaWithJavac`
+// after `pnpm install`). Not published: in a game, `cap sync` includes this module in the game's own build.
+// The Capacitor bridge comes from the @capacitor/android devDependency, as a Capacitor plugin template sets it up.
+rootProject.name = 'coderize-game-kit'
+include ':capacitor-android'
+project(':capacitor-android').projectDir = new File('../node_modules/@capacitor/android/capacitor')

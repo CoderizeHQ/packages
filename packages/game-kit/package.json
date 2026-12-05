@@ -1,7 +1,7 @@
 {
   "name": "@coderizehq/game-kit",
   "version": "1.0.0",
-  "description": "Shared pieces of Coderize's Capacitor games: Play Games cloud save (with its Android plugin) and haptics",
+  "description": "Shared pieces of Coderize's Capacitor games: Play Games cloud save and the Play age signal (with their Android plugins), and haptics",
   "keywords": [
     "capacitor",
     "capacitor-plugin",
@@ -16,6 +16,10 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./age-signals": {
+      "types": "./ageSignals.d.ts",
+      "default": "./ageSignals.js"
+    },
     "./cloud-save": {
       "types": "./cloudSave.d.ts",
       "default": "./cloudSave.js"
@@ -28,6 +32,8 @@
   },
   "files": [
     "CHANGELOG.md",
+    "ageSignals.d.ts",
+    "ageSignals.js",
     "android/build.gradle",
     "android/src/main/",
     "cloudSave.d.ts",
@@ -40,6 +46,7 @@
     "test": "vitest run && tsc -p test/types"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.5.3",
     "@capacitor/haptics": "^8.0.2",
     "typescript": "~6.0.3",

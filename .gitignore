@@ -1,1 +1,5 @@
 node_modules/
+
+# The standalone Android build of game-kit's plugins (packages/game-kit/android/settings.gradle)
+.gradle/
+packages/game-kit/android/build/

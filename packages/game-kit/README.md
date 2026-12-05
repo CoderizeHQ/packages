@@ -5,6 +5,8 @@ of:
 
 - **`@coderizehq/game-kit/cloud-save`**: progress kept in a Google Play Games saved game, so it follows the player's
   Google account to a new phone or a reinstall. The JavaScript side and the Android plugin that goes with it.
+- **`@coderizehq/game-kit/age-signals`**: `requestAgeSignal()`, the Google Play age signal California's AB 1043
+  makes every app request from 2027-01-01. The JavaScript side and its Android plugin.
 - **`@coderizehq/game-kit/haptics`**: `buzz()`, a short vibration on taps and big moments.
 
 ```bash
@@ -105,6 +107,78 @@ const tablet = createCloudSave({ describe, merge, plugin })
 Two instances on one fake slot are two devices on one Play Games account. The package's own tests
 (`test/cloudSave.test.js`) cover the queue and the guards; a game keeps only the tests of its own `mergeProgress`.
 
+## Age signal
+
+California's AB 1043 (Civ. Code §1798.501(d)(1)(A), as amended by AB 1856) makes every developer request an age
+signal when the app is downloaded and launched, from 2027-01-01, whatever the app is: free, ad-free, account-free
+and 13+ apps included. Installs from before 2027 must have been asked by 2027-07-01. Google Play provides the signal
+through the [Play Age Signals API](https://developer.android.com/google/play/age-signals/overview), and makes
+sharing it mandatory for players in California and Brazil from January 2027. Alabama's HB 161 has a similar duty;
+Play sends no Alabama signal yet, and this code covers it when it does.
+
+```js
+import { requestAgeSignal } from '@coderizehq/game-kit/age-signals'
+
+// Once, at startup. Don't await it before play starts: Play may show its own prompt.
+requestAgeSignal()
+```
+
+That one call is all a game needs. On each launch the plugin asks Play which age features apply to the player
+(`getApplicableAgeFeatures()`, which shows nothing). Only when Play answers `MANDATORY_SHARING` does it request access
+(`requestAgeSignalsAccess()`, which may show Play's prompt) and then read the signal (`checkAgeSignals()`), once per
+installed version: again after each app update, and on the next launch when an attempt failed. Every other player
+sees nothing; Google's opt-in prompt for the rest of the world is never shown.
+
+It resolves `{ status, ageLower }` and never rejects:
+
+| `status`                | Means                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------- |
+| `not-applicable`        | Sharing isn't mandatory for this player, so nothing was requested.                     |
+| `already-requested`     | Requested on an earlier launch of this version; `ageLower` is what was shared then.    |
+| `shared`                | Requested now, and the player or a parent shared an age range.                         |
+| `not-shared`            | Requested now, and no age range was shared.                                            |
+| `verification-required` | Requested now; the player has to verify their age in the Play Store first.             |
+| `error`                 | Play didn't answer (no Play Store, offline, an API error). The next launch asks again. |
+| `unavailable`           | Not on Android: nothing was called.                                                    |
+
+`ageLower` is the lower bound of the shared range (0, 13, 16 or 18 with Play's default ranges), or `null`.
+
+### Permitted use only
+
+Google's [terms](https://developer.android.com/google/play/age-signals/overview#terms-service) allow the signal only
+to provide age-appropriate content and experiences in compliance with laws, and never for advertising, marketing,
+user profiling or analytics. Using it for anything else can end the app's API access and get it taken down. So:
+
+- **Never send it anywhere, log it, or put it in analytics, crash reports or a save.** The package doesn't: the
+  plugin logs nothing and makes no network call, and the JavaScript side has no storage or network code (its tests
+  check both).
+- **What stays on the phone is the version it asked for and the lower bound,** in a file under the app's
+  `getNoBackupFilesDir()`, which Android leaves out of Auto Backup to the cloud. The install ID
+  and the upper bound are never read.
+- **The games change nothing by age.** They are rated IARC Everyone, with no chat, ads, purchases or user content.
+  For players the signal says are under 13, Play Games sign-in and cloud save stay as they are (decided
+  2026-12-05): Google runs Play Games. A game that ever changes what it shows by age reads `ageLower` for that alone.
+
+**Data safety.** Google's guidance for the API: "No data is collected by the Play Age Signals client library", and
+sharing, encryption and deletion are "Not applicable". With the age kept on the phone as above, the Data safety form
+needs no new entry for it.
+
+### The Android plugin
+
+`AgeSignalsPlugin` (`dev.coderize.agesignals`, plugin name `AgeSignals`) sits in the same Android module as
+`CloudSavePlugin`, so `cap sync android` registers both. It declares `com.google.android.play:age-signals` at
+`playAgeSignalsVersion` from the game's `android/variables.gradle`, falling back to `0.0.6` (November 2026). Its
+`minSdk` is 24, as the games'.
+
+### Adding it to a game
+
+1. Move the game to a game-kit version with `/age-signals` (`pnpm add @coderizehq/game-kit@latest`).
+2. In `src/main.js`, call `requestAgeSignal()` once at startup, beside the cloud save's `load()`, without awaiting it.
+3. `pnpm build && pnpm cap sync android`. Check that `android/app/src/main/assets/capacitor.plugins.json` lists
+   `dev.coderize.agesignals.AgeSignalsPlugin`. Bump `versionCode`.
+4. On the internal track: the game starts and plays as before, with and without a network. Outside California and
+   Brazil there is no prompt.
+
 ## Haptics
 
 ```js
@@ -181,5 +255,6 @@ live on npm.
   start over, the best result per level, coins). The package calls the merge; it never reads the save, except
   through `describe`.
 - **The device save.** `localStorage` loading and saving stay in each game; their keys and shapes differ.
-- **iOS.** There is no Game Center save yet; off Android every call does nothing.
+- **iOS.** There is no Game Center save, and no App Store age signal (Apple's Declared Age Range) yet; off Android
+  every call does nothing.
 - **Sign-in UI.** Play Games signs the player in by itself once `PlayGamesSdk.initialize` has run.

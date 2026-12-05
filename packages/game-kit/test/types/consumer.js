@@ -1,8 +1,10 @@
 // Type-checked by `tsc -p test/types` in `pnpm test` (checkJs), as a game checked with JSDoc (or written in
 // TypeScript) would import the package. Nothing here runs.
+import { requestAgeSignal } from '@coderizehq/game-kit/age-signals'
 import { createCloudSave } from '@coderizehq/game-kit/cloud-save'
 import { buzz } from '@coderizehq/game-kit/haptics'
 
+/** @import { AgeSignal, AgeSignalsPlugin, AgeSignalStatus } from '@coderizehq/game-kit/age-signals' */
 /** @import { CloudSave, CloudSavePlugin } from '@coderizehq/game-kit/cloud-save' */
 /** @import { BuzzStrength } from '@coderizehq/game-kit/haptics' */
 
@@ -63,3 +65,21 @@ buzz()
 buzz(strength)
 // @ts-expect-error only light, medium and heavy
 buzz('loud')
+
+// The age signal: one call at startup, not awaited before play.
+void requestAgeSignal()
+/** @returns {Promise<boolean>} */
+export async function isUnder13() {
+  /** @type {AgeSignal} */
+  const signal = await requestAgeSignal()
+  /** @type {AgeSignalStatus} */
+  const status = signal.status
+  return status !== 'unavailable' && signal.ageLower !== null && signal.ageLower < 13
+}
+/** @type {AgeSignalsPlugin} */
+const fakeAgeSignals = { request: async () => ({ status: 'shared', ageLower: 13 }) }
+requestAgeSignal({ plugin: fakeAgeSignals })
+// @ts-expect-error a status Play never gives
+/** @type {AgeSignalStatus} */ const _granted = 'granted'
+// @ts-expect-error the plugin has a request call only
+requestAgeSignal({ plugin: { check: async () => ({}) } })
