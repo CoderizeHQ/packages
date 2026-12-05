@@ -2,8 +2,10 @@
  * - `not-applicable`: Play says sharing isn't mandatory for this player, so nothing was requested and nothing shown.
  * - `already-requested`: requested on an earlier launch of this installed version (or, after `verification-required`,
  *   within the last day).
- * - `shared`: requested now, and the player or parent shared an age range.
- * - `not-shared`: requested now, and no age range was shared.
+ * - `shared`: requested now; Play granted access and `checkAgeSignals()` completed. It says nothing about the
+ *   player's age or whether an age range exists: Google can answer a successful check with no age bounds, even for a
+ *   verified adult, and the plugin reads none.
+ * - `not-shared`: requested now; Play answered the access request with `NOT_SHARED`, so no check was made.
  * - `verification-required`: requested now; the player must verify their age in the Play Store first. Asked again a
  *   day later.
  * - `error`: Play didn't answer (no Play Store, offline, an API error). The next launch asks again.

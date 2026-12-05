@@ -136,11 +136,15 @@ It resolves `{ status }` and never rejects:
 | ----------------------- | --------------------------------------------------------------------------------------------------- |
 | `not-applicable`        | Sharing isn't mandatory for this player, so nothing was requested.                                  |
 | `already-requested`     | Requested on an earlier launch of this version (after `verification-required`, within a day).       |
-| `shared`                | Requested now, and the player or a parent shared an age range.                                      |
-| `not-shared`            | Requested now, and no age range was shared.                                                         |
+| `shared`                | Requested now: Play granted access and `checkAgeSignals()` completed. Not a sign of any age range.  |
+| `not-shared`            | Requested now: Play answered the access request with `NOT_SHARED`, so no check was made.            |
 | `verification-required` | Requested now; the player has to verify their age in the Play Store first. Asked again a day later. |
 | `error`                 | Play didn't answer (no Play Store, offline, an API error). The next launch asks again.              |
 | `unavailable`           | Not on Android: nothing was called.                                                                 |
+
+`shared` reports only that the check completed after Play granted access. Google can answer a successful check with
+both age bounds absent, even for a verified adult, and the plugin never looks, so a game can't treat `shared` as "an
+age range was shared".
 
 The answer never carries an age. Capacitor logs every plugin response in debug builds, and no game changes anything by
 age, so the plugin reads nothing from the signal: the law asks that it be requested, and it is.

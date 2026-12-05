@@ -136,6 +136,8 @@ public class AgeSignalsPlugin extends Plugin {
             .addOnSuccessListener(signals -> {
                 // The signal is requested because the law says so. Nothing is read from it: no game
                 // changes anything by age, so the age range, install ID and the rest stay unread.
+                // "shared" means only that this check completed after Play granted access: Google can
+                // answer it with no age bounds at all, even for a verified adult.
                 writeState(version, null);
                 answer(call, "shared");
             })

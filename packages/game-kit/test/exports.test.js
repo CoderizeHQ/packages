@@ -148,6 +148,26 @@ describe('the Age Signals plugin', () => {
     expect(source.match(/call\.resolve\(/g)).toHaveLength(1)
   })
 
+  // Google can answer a successful check with no age bounds, even for a verified adult, so `shared` means only that
+  // the check completed after Play granted access. The public docs must not promise an age range.
+  it('documents shared as a completed check, not as an age range being shared', async () => {
+    const source = await java()
+    expect(source).toMatch(/AgeSignalsStatus\.SHARED\) \{\s+checkSignals\(call, manager, version\);/)
+    // The only "shared" answer is the success of checkAgeSignals().
+    const check = source.indexOf('.checkAgeSignals(')
+    const success = source.indexOf('.addOnSuccessListener(signals -> {', check)
+    expect(success).toBeGreaterThan(check)
+    expect(source.indexOf('answer(call, "shared");')).toBeGreaterThan(success)
+    expect(source.split('answer(call, "shared");')).toHaveLength(2)
+    const types = await read('ageSignals.d.ts')
+    const readme = await read('README.md')
+    for (const doc of [types, readme]) {
+      expect(doc).not.toMatch(/shared an age range|no age range was shared/i)
+    }
+    expect(types).toMatch(/`shared`: requested now; Play granted access and `checkAgeSignals\(\)` completed\./)
+    expect(readme).toMatch(/\| `shared` +\| Requested now: Play granted access and `checkAgeSignals\(\)` completed\./)
+  })
+
   it('asks again a day after Play asks the player to verify their age, not only after an update', async () => {
     const source = await java()
     expect(source).toContain('private static final long VERIFICATION_RETRY_MS = 24L * 60 * 60 * 1000;')
