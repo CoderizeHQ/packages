@@ -125,23 +125,25 @@ requestAgeSignal()
 
 That one call is all a game needs. On each launch the plugin asks Play which age features apply to the player
 (`getApplicableAgeFeatures()`, which shows nothing). Only when Play answers `MANDATORY_SHARING` does it request access
-(`requestAgeSignalsAccess()`, which may show Play's prompt) and then read the signal (`checkAgeSignals()`), once per
-installed version: again after each app update, and on the next launch when an attempt failed. Every other player
-sees nothing; Google's opt-in prompt for the rest of the world is never shown.
+(`requestAgeSignalsAccess()`, which may show Play's prompt) and then request the signal (`checkAgeSignals()`), once
+per installed version: again after each app update, a day after Play asked the player to verify their age, and on the
+next launch when an attempt failed. Every other player sees nothing; Google's opt-in prompt for the rest of the world
+is never shown.
 
-It resolves `{ status, ageLower }` and never rejects:
+It resolves `{ status }` and never rejects:
 
-| `status`                | Means                                                                                  |
-| ----------------------- | -------------------------------------------------------------------------------------- |
-| `not-applicable`        | Sharing isn't mandatory for this player, so nothing was requested.                     |
-| `already-requested`     | Requested on an earlier launch of this version; `ageLower` is what was shared then.    |
-| `shared`                | Requested now, and the player or a parent shared an age range.                         |
-| `not-shared`            | Requested now, and no age range was shared.                                            |
-| `verification-required` | Requested now; the player has to verify their age in the Play Store first.             |
-| `error`                 | Play didn't answer (no Play Store, offline, an API error). The next launch asks again. |
-| `unavailable`           | Not on Android: nothing was called.                                                    |
+| `status`                | Means                                                                                               |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `not-applicable`        | Sharing isn't mandatory for this player, so nothing was requested.                                  |
+| `already-requested`     | Requested on an earlier launch of this version (after `verification-required`, within a day).       |
+| `shared`                | Requested now, and the player or a parent shared an age range.                                      |
+| `not-shared`            | Requested now, and no age range was shared.                                                         |
+| `verification-required` | Requested now; the player has to verify their age in the Play Store first. Asked again a day later. |
+| `error`                 | Play didn't answer (no Play Store, offline, an API error). The next launch asks again.              |
+| `unavailable`           | Not on Android: nothing was called.                                                                 |
 
-`ageLower` is the lower bound of the shared range (0, 13, 16 or 18 with Play's default ranges), or `null`.
+The answer never carries an age. Capacitor logs every plugin response in debug builds, and no game changes anything by
+age, so the plugin reads nothing from the signal: the law asks that it be requested, and it is.
 
 ### Permitted use only
 
@@ -150,18 +152,20 @@ to provide age-appropriate content and experiences in compliance with laws, and 
 user profiling or analytics. Using it for anything else can end the app's API access and get it taken down. So:
 
 - **Never send it anywhere, log it, or put it in analytics, crash reports or a save.** The package doesn't: the
-  plugin logs nothing and makes no network call, and the JavaScript side has no storage or network code (its tests
-  check both).
-- **What stays on the phone is the version it asked for and the lower bound,** in a file under the app's
-  `getNoBackupFilesDir()`, which Android leaves out of Auto Backup to the cloud. The install ID
-  and the upper bound are never read.
+  plugin reads no age range, install ID or other field from the signal, logs nothing and makes no network call; only
+  the status crosses to JavaScript, which has no storage or network code (its tests check all of this).
+- **Never put an age in a plugin response.** Capacitor logs responses in debug builds (`loggingBehavior` defaults to
+  `debug`), so whatever crosses the bridge can end up in logcat.
+- **What stays on the phone is the versionCode it asked for,** and when Play last asked for verification, in a file
+  under the app's `getNoBackupFilesDir()`, which Android leaves out of Auto Backup to the cloud. No age is kept.
 - **The games change nothing by age.** They are rated IARC Everyone, with no chat, ads, purchases or user content.
   For players the signal says are under 13, Play Games sign-in and cloud save stay as they are (decided
-  2026-12-05): Google runs Play Games. A game that ever changes what it shows by age reads `ageLower` for that alone.
+  2026-12-05): Google runs Play Games. A game that ever needs to change by age gets it on its own card: the decision
+  is made in the plugin, and only the decision crosses to JavaScript, never the age.
 
 **Data safety.** Google's guidance for the API: "No data is collected by the Play Age Signals client library", and
-sharing, encryption and deletion are "Not applicable". With the age kept on the phone as above, the Data safety form
-needs no new entry for it.
+sharing, encryption and deletion are "Not applicable". With no age read or kept, and nothing sent, the Data safety
+form needs no new entry for it.
 
 ### The Android plugin
 

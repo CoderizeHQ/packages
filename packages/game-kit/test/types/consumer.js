@@ -69,15 +69,17 @@ buzz('loud')
 // The age signal: one call at startup, not awaited before play.
 void requestAgeSignal()
 /** @returns {Promise<boolean>} */
-export async function isUnder13() {
+export async function askedForTheSignal() {
   /** @type {AgeSignal} */
   const signal = await requestAgeSignal()
   /** @type {AgeSignalStatus} */
   const status = signal.status
-  return status !== 'unavailable' && signal.ageLower !== null && signal.ageLower < 13
+  // @ts-expect-error the answer never carries an age
+  void signal.ageLower
+  return status === 'shared' || status === 'not-shared' || status === 'already-requested'
 }
 /** @type {AgeSignalsPlugin} */
-const fakeAgeSignals = { request: async () => ({ status: 'shared', ageLower: 13 }) }
+const fakeAgeSignals = { request: async () => ({ status: 'shared' }) }
 requestAgeSignal({ plugin: fakeAgeSignals })
 // @ts-expect-error a status Play never gives
 /** @type {AgeSignalStatus} */ const _granted = 'granted'

@@ -5,8 +5,9 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 // whether sharing is mandatory for this player (California and Brazil now); only then does it
 // request the signal, once per installed version. Everyone else sees nothing.
 //
-// Google allows the answer only for age-appropriate experiences and legal compliance. Never send
-// it to a server, log it, or use it for analytics, ads or profiling.
+// Only the request's status reaches JavaScript, never an age: Capacitor logs plugin responses in
+// debug builds, and Google allows the signal only for age-appropriate experiences and legal
+// compliance, never logging, analytics, ads or profiling.
 const PLUGIN_NAME = 'AgeSignals'
 
 const STATUSES = new Set([
@@ -17,7 +18,7 @@ const STATUSES = new Set([
   'verification-required',
   'error',
 ])
-const unavailable = () => ({ status: 'unavailable', ageLower: null })
+const unavailable = () => ({ status: 'unavailable' })
 
 // Registered once, on first use, so importing the module touches nothing native.
 let nativePlugin = null
@@ -26,11 +27,8 @@ const defaultPlugin = () => (nativePlugin ??= registerPlugin(PLUGIN_NAME))
 // One request per run: a second call gets the first one's answer.
 let request = null
 
-function normalise(answer) {
-  const status = STATUSES.has(answer?.status) ? answer.status : 'error'
-  const ageLower = Number.isInteger(answer?.ageLower) && answer.ageLower >= 0 ? answer.ageLower : null
-  return { status, ageLower: status === 'error' ? null : ageLower }
-}
+// Only a known status is passed on; anything else the native side sends is dropped.
+const normalise = (answer) => ({ status: STATUSES.has(answer?.status) ? answer.status : 'error' })
 
 /**
  * Requests the age signal where Play says sharing is mandatory. Call it once at startup and don't

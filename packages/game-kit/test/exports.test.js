@@ -127,7 +127,7 @@ describe('the Age Signals plugin', () => {
   it('answers every failure instead of rejecting, so play never waits on it', async () => {
     const source = await java()
     expect(source).not.toMatch(/call\.reject\(/)
-    expect(source.match(/\.addOnFailureListener\(e -> answer\(call, "error", null\)\)/g)).toHaveLength(3)
+    expect(source.match(/\.addOnFailureListener\(e -> answer\(call, "error"\)\)/g)).toHaveLength(3)
   })
 
   it('logs nothing, sends nothing and keeps its state out of backups', async () => {
@@ -136,6 +136,25 @@ describe('the Age Signals plugin', () => {
     expect(source).not.toMatch(/SharedPreferences|getFilesDir\(/)
     expect(source).toContain('new File(getContext().getNoBackupFilesDir(), STATE_FILE)')
     expect(source).not.toMatch(/\.installId\(\)/)
+  })
+
+  // Capacitor logs every plugin response in debug builds, so no age may cross the bridge, and none is kept.
+  it('reads no age from the signal, keeps none and answers only the status', async () => {
+    const source = await java()
+    expect(source).not.toMatch(/\.(ageLower|ageUpper|installId|userStatus)\(\)/)
+    expect(source).not.toMatch(/AGE_LOWER|"ageLower"/)
+    const puts = [...source.matchAll(/result\.put\("(\w+)"/g)].map((m) => m[1])
+    expect(puts).toEqual(['status'])
+    expect(source.match(/call\.resolve\(/g)).toHaveLength(1)
+  })
+
+  it('asks again a day after Play asks the player to verify their age, not only after an update', async () => {
+    const source = await java()
+    expect(source).toContain('private static final long VERIFICATION_RETRY_MS = 24L * 60 * 60 * 1000;')
+    expect(source).toMatch(
+      /AgeSignalsStatus\.VERIFICATION_REQUIRED\) \{\s+writeState\(version, System\.currentTimeMillis\(\)\);/,
+    )
+    expect(source).toContain('return askedAt <= now && now - askedAt < VERIFICATION_RETRY_MS;')
   })
 
   it('declares age-signals, taking the version from the game when it sets one', async () => {

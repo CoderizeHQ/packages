@@ -32,13 +32,17 @@ import java.util.Set;
  *
  * Every launch asks Play which age features apply to the player; that check shows nothing. Only
  * when it answers MANDATORY_SHARING does the plugin request access (which may show Play's own
- * prompt) and then read the signal, once per installed version: again after each app update,
- * and again on the next launch when an attempt failed. Nobody else sees Google's opt-in prompt.
+ * prompt) and then request the signal, once per installed version: again after each app update,
+ * a day after Play asked the player to verify their age, and on the next launch when an attempt
+ * failed. Nobody else sees Google's opt-in prompt.
  *
  * Google allows the signal only for age-appropriate experiences and legal compliance: never for
- * ads, analytics, profiling or logging. So the plugin logs nothing and sends nothing anywhere.
- * It keeps only the lower bound of the age range, in a file under getNoBackupFilesDir(), which
- * Android leaves out of Auto Backup, so it isn't copied to the cloud.
+ * ads, analytics, profiling or logging. No game changes anything by age (decided 2026-12-05), so
+ * the plugin reads nothing from the signal and keeps none of it. Only the request's status
+ * crosses to JavaScript: Capacitor logs every plugin response in debug builds, so an age must
+ * never be put in one. The plugin itself logs nothing and sends nothing anywhere. Its state (the
+ * versionCode it asked for, and when Play last asked for verification) is in a file under
+ * getNoBackupFilesDir(), which Android leaves out of Auto Backup.
  */
 @CapacitorPlugin(name = "AgeSignals")
 public class AgeSignalsPlugin extends Plugin {
@@ -46,25 +50,27 @@ public class AgeSignalsPlugin extends Plugin {
     private static final String STATE_FILE = "coderize-age-signals.properties";
     /** The versionCode a request was answered for. */
     private static final String REQUESTED_FOR = "requestedFor";
-    /** The lower bound of the shared age range; absent when none was shared. */
-    private static final String AGE_LOWER = "ageLower";
+    /** When Play answered VERIFICATION_REQUIRED, in epoch milliseconds; absent after any other answer. */
+    private static final String VERIFICATION_REQUIRED_AT = "verificationRequiredAt";
+    /** How long after VERIFICATION_REQUIRED to ask again: by then the player may have verified in Play. */
+    private static final long VERIFICATION_RETRY_MS = 24L * 60 * 60 * 1000;
 
     /**
-     * Resolves { status, ageLower }. status is not-applicable, already-requested, shared,
-     * not-shared, verification-required or error. It never rejects: a failure must not stop play.
+     * Resolves { status }: not-applicable, already-requested, shared, not-shared,
+     * verification-required or error. It never rejects: a failure must not stop play.
      */
     @PluginMethod
     public void request(PluginCall call) {
         Activity activity = getActivity();
         if (activity == null) {
-            answer(call, "error", null);
+            answer(call, "error");
             return;
         }
         AgeSignalsManager manager;
         try {
             manager = AgeSignalsManagerFactory.create(getContext());
         } catch (RuntimeException e) {
-            answer(call, "error", null);
+            answer(call, "error");
             return;
         }
         manager
@@ -72,18 +78,35 @@ public class AgeSignalsPlugin extends Plugin {
             .addOnSuccessListener(features -> {
                 Set<Integer> applicable = features.features();
                 if (applicable == null || !applicable.contains(ApplicableAgeFeature.MANDATORY_SHARING)) {
-                    answer(call, "not-applicable", null);
+                    answer(call, "not-applicable");
                     return;
                 }
                 String version = installedVersion();
-                Properties state = readState();
-                if (version != null && version.equals(state.getProperty(REQUESTED_FOR))) {
-                    answer(call, "already-requested", parseAge(state.getProperty(AGE_LOWER)));
+                if (alreadyRequested(readState(), version, System.currentTimeMillis())) {
+                    answer(call, "already-requested");
                     return;
                 }
                 requestAccess(call, manager, activity, version);
             })
-            .addOnFailureListener(e -> answer(call, "error", null));
+            .addOnFailureListener(e -> answer(call, "error"));
+    }
+
+    /**
+     * True when a request was answered for this installed version and needs no repeat. After
+     * VERIFICATION_REQUIRED it is due again a day later; a time in the future (the clock moved
+     * back) or one that can't be read counts as due.
+     */
+    private static boolean alreadyRequested(Properties state, String version, long now) {
+        if (version == null || !version.equals(state.getProperty(REQUESTED_FOR))) return false;
+        String at = state.getProperty(VERIFICATION_REQUIRED_AT);
+        if (at == null) return true;
+        long askedAt;
+        try {
+            askedAt = Long.parseLong(at);
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        return askedAt <= now && now - askedAt < VERIFICATION_RETRY_MS;
     }
 
     private void requestAccess(PluginCall call, AgeSignalsManager manager, Activity activity, String version) {
@@ -95,34 +118,34 @@ public class AgeSignalsPlugin extends Plugin {
                     checkSignals(call, manager, version);
                 } else if (status != null && status == AgeSignalsStatus.NOT_SHARED) {
                     writeState(version, null);
-                    answer(call, "not-shared", null);
+                    answer(call, "not-shared");
                 } else if (status != null && status == AgeSignalsStatus.VERIFICATION_REQUIRED) {
-                    writeState(version, null);
-                    answer(call, "verification-required", null);
+                    writeState(version, System.currentTimeMillis());
+                    answer(call, "verification-required");
                 } else {
                     // No usable answer: nothing is recorded, so the next launch asks again.
-                    answer(call, "error", null);
+                    answer(call, "error");
                 }
             })
-            .addOnFailureListener(e -> answer(call, "error", null));
+            .addOnFailureListener(e -> answer(call, "error"));
     }
 
     private void checkSignals(PluginCall call, AgeSignalsManager manager, String version) {
         manager
             .checkAgeSignals(AgeSignalsRequest.builder().build())
-            .addOnSuccessListener(result -> {
-                // Only the lower bound is read. The install ID and the rest of the result are left alone.
-                Integer ageLower = result.ageLower();
-                writeState(version, ageLower);
-                answer(call, "shared", ageLower);
+            .addOnSuccessListener(signals -> {
+                // The signal is requested because the law says so. Nothing is read from it: no game
+                // changes anything by age, so the age range, install ID and the rest stay unread.
+                writeState(version, null);
+                answer(call, "shared");
             })
-            .addOnFailureListener(e -> answer(call, "error", null));
+            .addOnFailureListener(e -> answer(call, "error"));
     }
 
-    private static void answer(PluginCall call, String status, Integer ageLower) {
+    /** The only thing that crosses to JavaScript, where Capacitor's debug log can see it. */
+    private static void answer(PluginCall call, String status) {
         JSObject result = new JSObject();
         result.put("status", status);
-        result.put("ageLower", ageLower == null ? JSObject.NULL : ageLower);
         call.resolve(result);
     }
 
@@ -156,24 +179,18 @@ public class AgeSignalsPlugin extends Plugin {
         return state;
     }
 
-    private void writeState(String version, Integer ageLower) {
+    /** Records an answered request for this version; verificationRequiredAt only after VERIFICATION_REQUIRED. */
+    private void writeState(String version, Long verificationRequiredAt) {
         if (version == null) return;
         Properties state = new Properties();
         state.setProperty(REQUESTED_FOR, version);
-        if (ageLower != null) state.setProperty(AGE_LOWER, Integer.toString(ageLower));
+        if (verificationRequiredAt != null) {
+            state.setProperty(VERIFICATION_REQUIRED_AT, Long.toString(verificationRequiredAt));
+        }
         try (OutputStream out = new FileOutputStream(stateFile())) {
             state.store(out, null);
         } catch (IOException e) {
             // Not recorded: the next launch asks again.
-        }
-    }
-
-    private static Integer parseAge(String value) {
-        if (value == null) return null;
-        try {
-            return Integer.valueOf(value);
-        } catch (NumberFormatException e) {
-            return null;
         }
     }
 }
