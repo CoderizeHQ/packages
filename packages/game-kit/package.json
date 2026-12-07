@@ -41,13 +41,13 @@
   },
   "devDependencies": {
     "@capacitor/core": "^8.5.3",
-    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/haptics": "^9.0.0",
     "typescript": "~6.0.3",
     "vitest": "^5.0.5"
   },
   "peerDependencies": {
     "@capacitor/core": "^8.0.0",
-    "@capacitor/haptics": "^8.0.0"
+    "@capacitor/haptics": "^9.0.0"
   },
   "peerDependenciesMeta": {
     "@capacitor/haptics": {
