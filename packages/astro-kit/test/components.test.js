@@ -82,6 +82,18 @@ describe('SeoHead', () => {
     expect(meta(html, 'robots')).toEqual([])
   })
 
+  it('gives the share card its own title and description when asked, leaving the page alone', async () => {
+    const html = await render(SeoHead, {
+      props: { title: 'Page', description: 'Page words', socialTitle: 'Card', socialDescription: 'Card words' },
+    })
+    expect(html).toContain('<title>Page</title>')
+    expect(html).toContain('<meta name="description" content="Page words">')
+    expect(html).toContain('<meta property="og:title" content="Card">')
+    expect(html).toContain('<meta property="og:description" content="Card words">')
+    expect(html).toContain('<meta name="twitter:title" content="Card">')
+    expect(html).toContain('<meta name="twitter:description" content="Card words">')
+  })
+
   it('falls back to the default image, and to a summary card with none', async () => {
     const withDefault = await render(SeoHead, { props: { title: 'Home', defaultImage: '/og-default.png' } })
     expect(meta(withDefault, 'og:image')).toEqual(['https://example.com/og-default.png'])

@@ -105,17 +105,18 @@ canonicalUrl('https://example.com/') // 'https://example.com/'
 
 Put it in `<head>` after `charset` and `viewport`.
 
-| Prop                                    | Writes                                                                                 |
-| --------------------------------------- | -------------------------------------------------------------------------------------- |
-| `title` (required)                      | `<title>`, `og:title`, `twitter:title`. The full string: the site adds its suffix.     |
-| `description`                           | `description`, `og:description`, `twitter:description`                                 |
-| `canonical`                             | overrides the canonical: a path or absolute URL, normalised the same way               |
-| `image`, `defaultImage`                 | `og:image`, `twitter:image`, absolute. `image` wins; `defaultImage` is the site's card |
-| `imageAlt`, `imageWidth`, `imageHeight` | `og:image:alt` / `twitter:image:alt`, `og:image:width`, `og:image:height`              |
-| `type`                                  | `og:type`, `website` by default                                                        |
-| `siteName`, `locale`, `twitterSite`     | `og:site_name`, `og:locale`, `twitter:site`                                            |
-| `twitterCard`                           | `twitter:card`: `summary` or `summary_large_image`; the default is below               |
-| `noindex`, `nofollow`                   | `<meta name="robots" content="noindex">` (and/or `nofollow`)                           |
+| Prop                                    | Writes                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `title` (required)                      | `<title>`, `og:title`, `twitter:title`. The full string: the site adds its suffix.          |
+| `description`                           | `description`, `og:description`, `twitter:description`                                      |
+| `socialTitle`, `socialDescription`      | the share card's own `og:`/`twitter:` title and description; default `title`, `description` |
+| `canonical`                             | overrides the canonical: a path or absolute URL, normalised the same way                    |
+| `image`, `defaultImage`                 | `og:image`, `twitter:image`, absolute. `image` wins; `defaultImage` is the site's card      |
+| `imageAlt`, `imageWidth`, `imageHeight` | `og:image:alt` / `twitter:image:alt`, `og:image:width`, `og:image:height`                   |
+| `type`                                  | `og:type`, `website` by default                                                             |
+| `siteName`, `locale`, `twitterSite`     | `og:site_name`, `og:locale`, `twitter:site`                                                 |
+| `twitterCard`                           | `twitter:card`: `summary` or `summary_large_image`; the default is below                    |
+| `noindex`, `nofollow`                   | `<meta name="robots" content="noindex">` (and/or `nofollow`)                                |
 
 **The canonical is the page's own URL.** Without a `canonical` prop it comes from `Astro.url.pathname` with the
 slash stripped. It never falls back to the home URL: eight fleet sites built theirs from a per-page prop that
