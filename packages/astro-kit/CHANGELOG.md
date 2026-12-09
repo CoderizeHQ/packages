@@ -2,6 +2,13 @@
 
 Moved here from CoderizeDEV/coderize-platform (`packages/astro-kit` at c60309c) and renamed `@coderizehq/astro-kit`. The entries from 0.2.0 down are `@coderize/astro-kit`'s, released from that repo with Changesets; its git history stays there.
 
+## [1.1.0](https://github.com/CoderizeHQ/packages/compare/astro-kit-v1.0.0...astro-kit-v1.1.0) (2026-12-09)
+
+
+### Features
+
+* **astro-kit:** let SeoHead give the share card its own title and description ([#56](https://github.com/CoderizeHQ/packages/issues/56)) ([5963fe5](https://github.com/CoderizeHQ/packages/commit/5963fe55c43fea213df6c6b7e2f99c442d7159fe))
+
 ## 1.0.0 (2026-11-24)
 
 
