@@ -5,6 +5,8 @@
 // Props:
 //   title         the full <title> (the site composes its own suffix); required
 //   description   meta description, og:description and twitter:description
+//   socialTitle, socialDescription   the share card's own og:/twitter: title and description, when it should say
+//                 something the page doesn't (default: title and description)
 //   canonical     override: a path or absolute URL. Default: this page's own URL.
 //   image         og:image / twitter:image, a path or absolute URL; falls back to defaultImage
 //   defaultImage  the site's default share image, passed by the layout
@@ -27,6 +29,8 @@ const TWITTER_CARDS = ['summary', 'summary_large_image']
 const {
   title,
   description,
+  socialTitle,
+  socialDescription,
   canonical,
   image,
   defaultImage,
@@ -53,6 +57,8 @@ const imageUrl = imageSrc ? new URL(imageSrc, Astro.site).href : undefined
 if (twitterCard !== undefined && !TWITTER_CARDS.includes(twitterCard)) {
   throw new Error(`SeoHead twitterCard must be ${TWITTER_CARDS.join(' or ')} (got ${JSON.stringify(twitterCard)})`)
 }
+const shareTitle = socialTitle ?? title
+const shareDescription = socialDescription ?? description
 const card = twitterCard ?? (imageUrl ? 'summary_large_image' : 'summary')
 const robots = [noindex && 'noindex', nofollow && 'nofollow'].filter(Boolean).join(', ')
 ---
@@ -62,8 +68,8 @@ const robots = [noindex && 'noindex', nofollow && 'nofollow'].filter(Boolean).jo
 {showCanonical && <link rel="canonical" href={pageUrl} />}
 {robots && <meta name="robots" content={robots} />}
 <meta property="og:type" content={type} />
-<meta property="og:title" content={title} />
-{description && <meta property="og:description" content={description} />}
+<meta property="og:title" content={shareTitle} />
+{shareDescription && <meta property="og:description" content={shareDescription} />}
 <meta property="og:url" content={pageUrl} />
 {siteName && <meta property="og:site_name" content={siteName} />}
 {locale && <meta property="og:locale" content={locale} />}
@@ -73,7 +79,7 @@ const robots = [noindex && 'noindex', nofollow && 'nofollow'].filter(Boolean).jo
 {imageUrl && imageAlt && <meta property="og:image:alt" content={imageAlt} />}
 <meta name="twitter:card" content={card} />
 {twitterSite && <meta name="twitter:site" content={twitterSite} />}
-<meta name="twitter:title" content={title} />
-{description && <meta name="twitter:description" content={description} />}
+<meta name="twitter:title" content={shareTitle} />
+{shareDescription && <meta name="twitter:description" content={shareDescription} />}
 {imageUrl && <meta name="twitter:image" content={imageUrl} />}
 {imageUrl && imageAlt && <meta name="twitter:image:alt" content={imageAlt} />}
