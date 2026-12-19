@@ -1,0 +1,39 @@
+---
+// A visible "Updated <Month D, YYYY>" line for a content page, unstyled: the site passes `class`.
+// Pair it with webPage({ dateModified }) in the page's JSON-LD, from the same `updated` value.
+//
+//   <UpdatedDate updated={updated} class="text-sm text-muted" />
+//
+// Props:
+//   updated    the page's last real content change (required): YYYY-MM-DD, an ISO 8601
+//              date-time with Z or an offset, or a Date. Never the build time.
+//   published  optional, same formats; it only checks that `updated` is not before it
+//   label      the words before the date, `Updated` by default
+//   locale     the date's language, `en-US` by default
+//   class      the <p>'s class
+//
+// A date-only value is formatted in UTC, so 2026-12-19 shows as December 19 in any time zone.
+// It throws at build time without a valid `updated`, and never falls back to the current time:
+// a page with no meaningful date (home, contact, privacy) leaves this component out.
+import { assertDateOrder, parsePageDate } from './schema.js'
+
+const { updated, published, label = 'Updated', locale = 'en-US', class: className } = Astro.props
+
+if (updated === undefined || updated === null || updated === '') {
+  throw new Error(`UpdatedDate needs updated (${Astro.url.pathname})`)
+}
+const date = parsePageDate(updated, `UpdatedDate updated (${Astro.url.pathname})`)
+if (published !== undefined && published !== null) {
+  assertDateOrder('UpdatedDate', parsePageDate(published, `UpdatedDate published (${Astro.url.pathname})`), date)
+}
+const text = new Intl.DateTimeFormat(locale, {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  timeZone: date.timeZone,
+}).format(date.time)
+---
+
+<p class={className}>
+  {label} <time datetime={date.iso}>{text}</time>
+</p>

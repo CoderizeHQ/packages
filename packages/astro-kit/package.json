@@ -23,6 +23,7 @@
     "./JsonLd.astro": "./JsonLd.astro",
     "./Gtm.astro": "./Gtm.astro",
     "./GtmNoscript.astro": "./GtmNoscript.astro",
+    "./UpdatedDate.astro": "./UpdatedDate.astro",
     "./package.json": "./package.json"
   },
   "files": [
@@ -31,6 +32,7 @@
     "GtmNoscript.astro",
     "JsonLd.astro",
     "SeoHead.astro",
+    "UpdatedDate.astro",
     "canonical.js",
     "index.js",
     "robots.js",

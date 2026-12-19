@@ -2,8 +2,9 @@
 
 The head and crawl behaviour every Coderize Astro site carries a copy of: the canonical URL in the fleet's
 no-trailing-slash form, Open Graph and Twitter tags, the `@astrojs/sitemap` options, robots.txt, JSON-LD output
-and builders, and the Google Tag Manager loader with an event helper. No styles and no visual components: a
-client's design is bespoke, so this package only writes `<head>` tags, config and data.
+and builders, the Google Tag Manager loader with an event helper, and an "Updated" date line. No styles: a
+client's design is bespoke, so this package writes `<head>` tags, config and data, plus one unstyled line of body
+markup, `<UpdatedDate>`, that the site styles through `class`.
 
 ```bash
 pnpm add @coderizehq/astro-kit
@@ -12,15 +13,16 @@ pnpm add @coderizehq/astro-kit
 Peer dependency: `astro` 7. Plain JavaScript (ESM). Each piece works on its own, so a site can move onto them
 one at a time.
 
-| Import                                                 | What it is                                                                       |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| `@coderizehq/astro-kit/SeoHead.astro`                  | title, description, canonical, `og:*`, `twitter:*`, robots noindex               |
-| `@coderizehq/astro-kit/sitemap`                        | `sitemapOptions()` for `@astrojs/sitemap` (config time only, reads `dist`)       |
-| `@coderizehq/astro-kit` `robotsEndpoint`               | robots.txt as an endpoint                                                        |
-| `@coderizehq/astro-kit/JsonLd.astro`                   | one escaped `<script type="application/ld+json">`                                |
-| `@coderizehq/astro-kit` builders                       | `organization`, `localBusiness`, `breadcrumbList`, `faqPage`, `event`, `website` |
-| `@coderizehq/astro-kit/Gtm.astro`, `GtmNoscript.astro` | the GTM loader and its noscript iframe, production builds only                   |
-| `@coderizehq/astro-kit/track`, or the main entry       | `track(event, params)`: one `dataLayer.push`                                     |
+| Import                                                 | What it is                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `@coderizehq/astro-kit/SeoHead.astro`                  | title, description, canonical, `og:*`, `twitter:*`, robots noindex                          |
+| `@coderizehq/astro-kit/sitemap`                        | `sitemapOptions()` for `@astrojs/sitemap` (config time only, reads `dist`)                  |
+| `@coderizehq/astro-kit` `robotsEndpoint`               | robots.txt as an endpoint                                                                   |
+| `@coderizehq/astro-kit/JsonLd.astro`                   | one escaped `<script type="application/ld+json">`                                           |
+| `@coderizehq/astro-kit` builders                       | `organization`, `localBusiness`, `breadcrumbList`, `faqPage`, `event`, `website`, `webPage` |
+| `@coderizehq/astro-kit/UpdatedDate.astro`              | the visible `Updated <Month D, YYYY>` line for a content page (below)                       |
+| `@coderizehq/astro-kit/Gtm.astro`, `GtmNoscript.astro` | the GTM loader and its noscript iframe, production builds only                              |
+| `@coderizehq/astro-kit/track`, or the main entry       | `track(event, params)`: one `dataLayer.push`                                                |
 
 ## All together
 
@@ -246,10 +248,67 @@ the shape. Any property they don't name passes through as Schema.org.
 | `faqPage({ items })`                                                    | `items` is `[{ question, answer }]`. No rich result since 2026-05-07; kept for AI answers                                              |
 | `event({ name, startDate, location, … })`                               | dates as ISO strings or `Date`; `location` `{ name, address }` becomes a Place; `eventStatus` and `attendanceMode` take the short name |
 | `website({ name, url, publisher })`                                     | `publisher` as a string is an `@id` reference                                                                                          |
+| `webPage({ url, name, type, datePublished, dateModified, isPartOf })`   | `type` is the subtype (`AboutPage`); `@id` `<url>#webpage`; `url` written no-slash; real dates only (Page dates, below)                |
 | `postalAddress({ street, city, region, postalCode, country })`          | `country` defaults to `US`                                                                                                             |
 
 URL fields (`url`, `logo`, `image`) must be absolute, and the builders throw on a relative one. Required fields
 missing also throw, at build time, rather than shipping incomplete markup.
+
+## Page dates
+
+A content page that changes (services, FAQs, events, listings, guides) declares the date of its **last real
+content change** as `updated`, and `published` where it is known, in its frontmatter or page props. The page
+writes the same value twice: as `dateModified` in its JSON-LD and as a visible "Updated" line. Search engines and
+AI answers (Google's AI features, ChatGPT, Perplexity) read real dates as a freshness signal, and Google warns
+against faked ones.
+
+```astro
+---
+// src/pages/services/roofing.astro
+import JsonLd from '@coderizehq/astro-kit/JsonLd.astro'
+import UpdatedDate from '@coderizehq/astro-kit/UpdatedDate.astro'
+import { webPage } from '@coderizehq/astro-kit'
+
+const title = 'Roofing'
+const published = '2025-04-02'
+const updated = '2026-12-19' // bump it in the same commit as the content change
+---
+
+<JsonLd
+  data={webPage({
+    url: Astro.url.href,
+    name: title,
+    datePublished: published,
+    dateModified: updated,
+    isPartOf: `${Astro.site.origin}/#website`,
+  })}
+/>
+<h1>{title}</h1>
+<UpdatedDate updated={updated} published={published} class="text-sm text-gray-600" />
+```
+
+```html
+<p class="text-sm text-gray-600">Updated <time datetime="2026-12-19">December 19, 2026</time></p>
+```
+
+- **Never the build time, today's date or the HEAD commit time.** Every deploy would then claim every page
+  changed. `git log` at build time doesn't help either: CI checkouts are shallow, so it reports the wrong date.
+  Whoever edits the content bumps `updated` in the same commit. Neither `webPage()` nor `<UpdatedDate>` ever
+  falls back to the current time.
+- **Pages with no meaningful date pass none and render none:** home, contact, accessibility, privacy, terms,
+  thank-you and 404. `webPage()` leaves a missing date out; `<UpdatedDate>` throws without `updated`, so leave the
+  component off those pages.
+- **Formats:** `YYYY-MM-DD`, an ISO 8601 date-time with `Z` or an offset (`2026-12-19T09:30-05:00`), or a `Date`
+  (an unquoted YAML date is a `Date` at UTC midnight). Anything else, an impossible day (`2026-02-30`) or a
+  modified date before the published one throws at build time.
+- **Shown on the right day:** a date-only value is formatted in UTC and a date-time in its own offset, so
+  `2026-12-19` shows as December 19 whatever time zone the build runs in.
+
+`<UpdatedDate>` props: `updated` (required), `published` (only checked against `updated`, not shown), `label`
+(`Updated`), `locale` (`en-US`) and `class`.
+
+The sitemap's `lastmod` is separate: `sitemapOptions()` still defaults to `'build'`, one build timestamp on every
+URL. Its `lastmod` function option can take the same per-page dates.
 
 ## Google Tag Manager
 

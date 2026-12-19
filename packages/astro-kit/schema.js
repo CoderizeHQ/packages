@@ -215,6 +215,119 @@ export function website({ name, url, id, publisher, ...rest }) {
   })
 }
 
+/**
+ * WebPage (or a subtype: `AboutPage`, `ContactPage`, `CollectionPage`) with the page's real dates.
+ * The dates come from the content, never the build: a missing date is left out, never filled
+ * from the current time. `url` is written in the canonical form (no trailing slash, root exempt).
+ *
+ * @param {{
+ *   url: string, name: string, type?: string | string[], id?: string, description?: string,
+ *   datePublished?: string | Date, dateModified?: string | Date, isPartOf?: string | object
+ * } & Record<string, unknown>} options dates as `YYYY-MM-DD`, an ISO 8601 date-time with `Z` or an
+ *   offset, or a `Date`; `isPartOf` as a string is an `@id` reference (`https://example.com/#website`);
+ *   any other property passes through as Schema.org
+ */
+export function webPage({
+  url,
+  name,
+  type = 'WebPage',
+  id,
+  description,
+  datePublished,
+  dateModified,
+  isPartOf,
+  ...rest
+}) {
+  required('webPage', { url, name })
+  const pageUrl = canonicalUrl(absolute('webPage', 'url', url))
+  const published = optionalPageDate(datePublished, 'webPage datePublished')
+  const modified = optionalPageDate(dateModified, 'webPage dateModified')
+  assertDateOrder('webPage', published, modified)
+  return compact({
+    '@type': type,
+    '@id': id ?? `${pageUrl}#webpage`,
+    name,
+    url: pageUrl,
+    description,
+    datePublished: published?.iso,
+    dateModified: modified?.iso,
+    isPartOf: typeof isPartOf === 'string' ? { '@id': isPartOf } : isPartOf,
+    ...rest,
+  })
+}
+
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
+
+/**
+ * A page date, checked. Shared by webPage() and <UpdatedDate>, and not in the main entry. It
+ * never reads the clock.
+ *
+ * - `YYYY-MM-DD` stays date-only, and is shown in UTC so it never moves a day.
+ * - An ISO 8601 date-time needs `Z` or an offset, and is shown in that offset.
+ * - A `Date` becomes its ISO string (UTC). An unquoted YAML date is one, at UTC midnight.
+ *
+ * Anything else throws, as does an impossible calendar date (`2026-02-30`).
+ *
+ * @param {string | Date} value
+ * @param {string} [field] names the value in the error
+ * @returns {{ iso: string, time: number, day: string, timeZone: string, dateOnly: boolean }}
+ */
+export function parsePageDate(value, field = 'date') {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) throw new TypeError(`${field} is an invalid Date`)
+    const iso = value.toISOString()
+    return { iso, time: value.getTime(), day: iso.slice(0, 10), timeZone: 'UTC', dateOnly: false }
+  }
+  const text = typeof value === 'string' ? value : ''
+  const dateOnly = DATE_ONLY.exec(text)
+  const dateTime = dateOnly ? null : DATE_TIME.exec(text)
+  const parts = dateOnly ?? dateTime
+  const time = parts ? Date.parse(dateOnly ? `${text}T00:00:00Z` : text) : NaN
+  if (!parts || Number.isNaN(time) || !realCalendarDay(parts[1], parts[2], parts[3])) {
+    throw new TypeError(
+      `${field} must be YYYY-MM-DD, an ISO 8601 date-time with Z or an offset, or a Date (got ${JSON.stringify(value)})`,
+    )
+  }
+  const offset = dateTime?.[4]
+  return {
+    iso: text,
+    time,
+    day: text.slice(0, 10),
+    timeZone: !offset || offset === 'Z' ? 'UTC' : offset,
+    dateOnly: Boolean(dateOnly),
+  }
+}
+
+/**
+ * Throws when the modified date is before the published one. Two date-times compare as instants;
+ * when either is date-only they compare by calendar day, so a same-day pair always passes.
+ *
+ * @param {string} owner names the builder or component in the error
+ * @param {ReturnType<typeof parsePageDate> | undefined} published
+ * @param {ReturnType<typeof parsePageDate> | undefined} modified
+ */
+export function assertDateOrder(owner, published, modified) {
+  if (!published || !modified) return
+  const before = published.dateOnly || modified.dateOnly ? modified.day < published.day : modified.time < published.time
+  if (before) {
+    throw new RangeError(`${owner}: the modified date ${modified.iso} is before the published date ${published.iso}`)
+  }
+}
+
+function optionalPageDate(value, field) {
+  return value === undefined || value === null ? undefined : parsePageDate(value, field)
+}
+
+function realCalendarDay(year, month, day) {
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
+  return (
+    date.getUTCFullYear() === Number(year) &&
+    date.getUTCMonth() === Number(month) - 1 &&
+    date.getUTCDate() === Number(day)
+  )
+}
+
 function required(builder, fields) {
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined || value === null || value === '') throw new TypeError(`${builder} needs ${key}`)
