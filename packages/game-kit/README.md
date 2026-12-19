@@ -11,8 +11,8 @@ of:
 pnpm add @coderizehq/game-kit
 ```
 
-Peer dependencies: `@capacitor/core` 8, and `@capacitor/haptics` 8 only for `/haptics`. Plain JavaScript (ESM) with
-TypeScript types included. What a save holds, how two saves combine and what the game calls itself stay in each
+Peer dependencies: `@capacitor/core` 9, and `@capacitor/haptics` 9 only for `/haptics`. Plain JavaScript (ESM) with
+TypeScript types included. Use 1.x for a game still on Capacitor 8. What a save holds, how two saves combine and what the game calls itself stay in each
 game.
 
 ## Cloud save
@@ -77,6 +77,10 @@ fallback description, used only when none is sent, differ from the games' copies
 games use today. That is how Capacitor's own plugins take `compileSdkVersion` and the AndroidX versions. Gradle
 resolves the plugin's and the game's declarations to one version either way; the variable keeps it a single number in
 one place.
+
+**Android build.** The plugin needs what Capacitor 9 needs: AGP 9.4.1 or newer, JDK 21, compileSdk 37 and minSdk 26.
+It takes `compileSdkVersion`, `minSdkVersion` and `androidxAppCompatVersion` from the game's `android/variables.gradle`
+and falls back to 37, 26 and `1.8.0`. It sets no targetSdk: AGP 9 takes a library's target from compileSdk.
 
 **`PlayGamesSdk.initialize` stays in the game's `MainActivity`.** It has to run before the bridge starts, and that
 is the game's activity.
