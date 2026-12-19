@@ -21,6 +21,7 @@ describe('package exports', () => {
       'serializeJsonLd',
       'stripTrailingSlash',
       'track',
+      'webPage',
       'website',
     ])
   })
@@ -38,6 +39,7 @@ describe('package exports', () => {
   })
 
   it('publishes every file it exports', () => {
+    expect(pkg.exports['./UpdatedDate.astro']).toBe('./UpdatedDate.astro')
     for (const target of Object.values(pkg.exports)) {
       const file = target.replace(/^\.\//, '')
       if (file !== 'package.json') expect(pkg.files).toContain(file)

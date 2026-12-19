@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   breadcrumbList,
@@ -8,6 +8,7 @@ import {
   organization,
   postalAddress,
   serializeJsonLd,
+  webPage,
   website,
 } from '../schema.js'
 
@@ -213,5 +214,126 @@ describe('website', () => {
       url: 'https://example.com',
       publisher: { '@id': 'https://example.com/#organization' },
     })
+  })
+})
+
+describe('webPage', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('builds the node with an @id from its canonical URL and an isPartOf reference', () => {
+    expect(
+      webPage({
+        url: `${SITE}/services/roofing/`,
+        name: 'Roofing',
+        description: 'Roof repair and replacement.',
+        datePublished: '2025-04-02',
+        dateModified: '2026-12-19',
+        isPartOf: `${SITE}/#website`,
+      }),
+    ).toEqual({
+      '@type': 'WebPage',
+      '@id': 'https://example.com/services/roofing#webpage',
+      name: 'Roofing',
+      url: 'https://example.com/services/roofing',
+      description: 'Roof repair and replacement.',
+      datePublished: '2025-04-02',
+      dateModified: '2026-12-19',
+      isPartOf: { '@id': 'https://example.com/#website' },
+    })
+  })
+
+  it('takes a subtype, its own @id, an isPartOf object and extra properties', () => {
+    const isPartOf = { '@type': 'WebSite', name: 'Acme' }
+    expect(
+      webPage({ url: SITE, name: 'About', type: 'AboutPage', id: `${SITE}/#about`, isPartOf, inLanguage: 'en-US' }),
+    ).toEqual({
+      '@type': 'AboutPage',
+      '@id': 'https://example.com/#about',
+      name: 'About',
+      url: 'https://example.com/',
+      isPartOf,
+      inLanguage: 'en-US',
+    })
+  })
+
+  it('keeps a date-only string date-only', () => {
+    expect(webPage({ url: SITE, name: 'A', dateModified: '2026-12-19' }).dateModified).toBe('2026-12-19')
+  })
+
+  it('keeps an ISO date-time with Z or an offset as written', () => {
+    expect(webPage({ url: SITE, name: 'A', dateModified: '2026-12-19T14:30:00Z' }).dateModified).toBe(
+      '2026-12-19T14:30:00Z',
+    )
+    expect(webPage({ url: SITE, name: 'A', dateModified: '2026-12-19T09:30-05:00' }).dateModified).toBe(
+      '2026-12-19T09:30-05:00',
+    )
+    expect(webPage({ url: SITE, name: 'A', dateModified: '2026-12-19T09:30:15.250+01:00' }).dateModified).toBe(
+      '2026-12-19T09:30:15.250+01:00',
+    )
+  })
+
+  it('writes a Date as its ISO string', () => {
+    expect(webPage({ url: SITE, name: 'A', dateModified: new Date('2026-12-19T14:30:00Z') }).dateModified).toBe(
+      '2026-12-19T14:30:00.000Z',
+    )
+  })
+
+  it('throws on a date it cannot read', () => {
+    for (const bad of [
+      '12/19/2026',
+      'December 19, 2026',
+      '2026-12-19T14:30:00',
+      '2026-02-30',
+      '2026-13-01',
+      '2026-12-19T25:00:00Z',
+      '',
+      20261219,
+      new Date('nope'),
+    ]) {
+      expect(() => webPage({ url: SITE, name: 'A', dateModified: bad }), String(bad)).toThrow(/dateModified/)
+    }
+    expect(() => webPage({ url: SITE, name: 'A', datePublished: 'soon' })).toThrow(/datePublished/)
+  })
+
+  it('throws when dateModified is before datePublished', () => {
+    expect(() => webPage({ url: SITE, name: 'A', datePublished: '2026-12-19', dateModified: '2026-12-18' })).toThrow(
+      /before the published date/,
+    )
+    expect(() =>
+      webPage({ url: SITE, name: 'A', datePublished: '2026-12-19T10:00Z', dateModified: '2026-12-19T09:00Z' }),
+    ).toThrow(/before the published date/)
+  })
+
+  it('accepts the same day, and a date-only day against a date-time on it', () => {
+    expect(webPage({ url: SITE, name: 'A', datePublished: '2026-12-19', dateModified: '2026-12-19' })).toMatchObject({
+      datePublished: '2026-12-19',
+      dateModified: '2026-12-19',
+    })
+    expect(
+      webPage({ url: SITE, name: 'A', datePublished: '2026-12-19T15:00-05:00', dateModified: '2026-12-19' }),
+    ).toMatchObject({ dateModified: '2026-12-19' })
+  })
+
+  it('leaves a missing date out and never reads the clock', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-03-01T12:00:00Z'))
+    const node = webPage({ url: SITE, name: 'A' })
+    expect(node).not.toHaveProperty('dateModified')
+    expect(node).not.toHaveProperty('datePublished')
+    expect(webPage({ url: SITE, name: 'A', dateModified: '2026-12-19', datePublished: null })).toEqual({
+      '@type': 'WebPage',
+      '@id': 'https://example.com/#webpage',
+      name: 'A',
+      url: 'https://example.com/',
+      dateModified: '2026-12-19',
+    })
+  })
+
+  it('needs an absolute url and a name', () => {
+    expect(() => webPage({ url: '/services', name: 'A' })).toThrow(/absolute URL/)
+    expect(() => webPage({ url: SITE })).toThrow(/needs name/)
+    expect(() => webPage({ name: 'A' })).toThrow(/needs url/)
   })
 })

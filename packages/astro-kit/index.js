@@ -10,6 +10,7 @@ export {
   organization,
   postalAddress,
   serializeJsonLd,
+  webPage,
   website,
 } from './schema.js'
 export { track } from './track.js'

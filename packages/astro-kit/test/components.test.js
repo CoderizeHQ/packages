@@ -5,6 +5,7 @@ import Gtm from '../Gtm.astro'
 import GtmNoscript from '../GtmNoscript.astro'
 import JsonLd from '../JsonLd.astro'
 import SeoHead from '../SeoHead.astro'
+import UpdatedDate from '../UpdatedDate.astro'
 
 const SITE = 'https://example.com'
 let container
@@ -214,5 +215,62 @@ describe('Gtm and GtmNoscript', () => {
     vi.stubEnv('PROD', true)
     await expect(render(Gtm, { props: { id: "GTM-1');alert(1);('" } })).rejects.toThrow(/container id/)
     await expect(render(GtmNoscript, { props: { id: 'G-ABC123' } })).rejects.toThrow(/container id/)
+  })
+})
+
+describe('UpdatedDate', () => {
+  const tz = process.env.TZ
+
+  afterEach(() => {
+    vi.useRealTimers()
+    if (tz === undefined) delete process.env.TZ
+    else process.env.TZ = tz
+  })
+
+  const line = (html) => html.match(/<p[^>]*>.*<\/p>/s)?.[0]
+
+  it('renders the label and a <time> for a date-only value', async () => {
+    const html = await render(UpdatedDate, { props: { updated: '2026-12-19' } })
+    expect(line(html)).toBe('<p>Updated <time datetime="2026-12-19">December 19, 2026</time></p>')
+  })
+
+  it('shows the same day with another system time and the process in America/Detroit', async () => {
+    process.env.TZ = 'America/Detroit'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-03-01T12:00:00Z'))
+    const html = await render(UpdatedDate, { props: { updated: '2026-12-19' } })
+    expect(html).toContain('Updated <time datetime="2026-12-19">December 19, 2026</time>')
+  })
+
+  it('shows a date-time on its own day in its own offset', async () => {
+    process.env.TZ = 'UTC'
+    const html = await render(UpdatedDate, { props: { updated: '2026-12-19T23:30:00-05:00' } })
+    expect(html).toContain('<time datetime="2026-12-19T23:30:00-05:00">December 19, 2026</time>')
+  })
+
+  it('takes a Date, a label, a locale and a class', async () => {
+    const html = await render(UpdatedDate, {
+      props: { updated: new Date('2026-12-19T00:00:00Z'), label: 'Last reviewed', class: 'text-sm' },
+    })
+    expect(line(html)).toBe(
+      '<p class="text-sm">Last reviewed <time datetime="2026-12-19T00:00:00.000Z">December 19, 2026</time></p>',
+    )
+    const french = await render(UpdatedDate, { props: { updated: '2026-12-19', label: 'Mis à jour', locale: 'fr-FR' } })
+    expect(french).toContain('>19 décembre 2026</time>')
+  })
+
+  it('throws without updated, or with one it cannot read', async () => {
+    await expect(render(UpdatedDate, { path: '/services/' })).rejects.toThrow(/needs updated/)
+    await expect(render(UpdatedDate, { props: { updated: '' } })).rejects.toThrow(/needs updated/)
+    await expect(render(UpdatedDate, { props: { updated: 'last week' } })).rejects.toThrow(/YYYY-MM-DD/)
+  })
+
+  it('throws when updated is before published', async () => {
+    await expect(render(UpdatedDate, { props: { updated: '2026-01-01', published: '2026-12-19' } })).rejects.toThrow(
+      /before the published date/,
+    )
+    const html = await render(UpdatedDate, { props: { updated: '2026-12-19', published: '2025-04-02' } })
+    expect(html).toContain('December 19, 2026')
+    expect(html).not.toContain('2025')
   })
 })
