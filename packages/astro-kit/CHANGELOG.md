@@ -2,6 +2,13 @@
 
 Moved here from CoderizeDEV/coderize-platform (`packages/astro-kit` at c60309c) and renamed `@coderizehq/astro-kit`. The entries from 0.2.0 down are `@coderize/astro-kit`'s, released from that repo with Changesets; its git history stays there.
 
+## [1.2.0](https://github.com/CoderizeHQ/packages/compare/astro-kit-v1.1.0...astro-kit-v1.2.0) (2026-12-19)
+
+
+### Features
+
+* **astro-kit:** add page dates for json-ld and an updated-date line (fleet policy) ([#62](https://github.com/CoderizeHQ/packages/issues/62)) ([47b838d](https://github.com/CoderizeHQ/packages/commit/47b838dda54811744a2afd117b22faae38c287bc))
+
 ## [1.1.0](https://github.com/CoderizeHQ/packages/compare/astro-kit-v1.0.0...astro-kit-v1.1.0) (2026-12-09)
 
 
