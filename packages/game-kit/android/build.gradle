@@ -1,13 +1,14 @@
 // The CloudSave Capacitor plugin. `cap sync android` adds this module to the game's build and
 // registers the plugin, because package.json names this folder under `capacitor.android.src`.
-// Laid out like @capacitor/haptics 8.0.2, which builds in all three games today.
+// Laid out like @capacitor/haptics 9.0.0, following Capacitor's 9.0 plugin update guide.
 //
 // Versions come from the game's android/variables.gradle when it sets them, so the plugin
-// and the game compile against the same Play Games SDK. The fallbacks match what the games
-// use today.
+// and the game compile against the same Play Games SDK. The fallbacks are Capacitor 9's
+// minimums: compileSdk 37 and minSdk 26. There is no targetSdk line: AGP 9 takes a library's
+// target from compileSdk, so it is 37 too.
 ext {
-    playServicesGamesV2Version = project.hasProperty('playServicesGamesV2Version') ? rootProject.ext.playServicesGamesV2Version : '22.1.0'
-    androidxAppCompatVersion = project.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.1'
+    playServicesGamesV2Version = rootProject.hasProperty('playServicesGamesV2Version') ? rootProject.ext.playServicesGamesV2Version : '22.1.0'
+    androidxAppCompatVersion = rootProject.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.8.0'
 }
 
 buildscript {
@@ -24,10 +25,9 @@ apply plugin: 'com.android.library'
 
 android {
     namespace = "dev.coderize.cloudsave"
-    compileSdk = project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
+    compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 37
     defaultConfig {
-        minSdkVersion project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24
-        targetSdkVersion project.hasProperty('targetSdkVersion') ? rootProject.ext.targetSdkVersion : 36
+        minSdkVersion rootProject.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 26
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21

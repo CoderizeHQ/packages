@@ -87,7 +87,19 @@ describe('the Android plugin', () => {
       'implementation "com.google.android.gms:play-services-games-v2:$playServicesGamesV2Version"',
     )
     expect(gradle).toMatch(
-      /project\.hasProperty\('playServicesGamesV2Version'\) \? rootProject\.ext\.playServicesGamesV2Version : '22\.1\.0'/,
+      /rootProject\.hasProperty\('playServicesGamesV2Version'\) \? rootProject\.ext\.playServicesGamesV2Version : '22\.1\.0'/,
     )
+  })
+
+  it("falls back to Capacitor 9's Android minimums and reads every version from the root project", async () => {
+    const gradle = await read('android/build.gradle')
+    expect(gradle).toContain(
+      "compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 37",
+    )
+    expect(gradle).toContain(
+      "minSdkVersion rootProject.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 26",
+    )
+    expect(gradle).not.toMatch(/targetSdkVersion/)
+    expect(gradle).not.toMatch(/(?<!root)project\.hasProperty/)
   })
 })
