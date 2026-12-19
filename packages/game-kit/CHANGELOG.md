@@ -2,6 +2,17 @@
 
 Moved here from CoderizeDEV/coderize-platform (`packages/game-kit` at c60309c) and renamed `@coderizehq/game-kit`. The entries from 0.1.2 down are `@coderize/game-kit`'s, released from that repo with Changesets; its git history stays there.
 
+## [2.0.0](https://github.com/CoderizeHQ/packages/compare/game-kit-v1.0.0...game-kit-v2.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **game-kit:** game-kit's peers are @capacitor/core ^9 and @capacitor/haptics ^9, and its Android module needs compileSdk 37, minSdk 26, AGP 9.4.1+ and JDK 21. A game still on Capacitor 8 stays on game-kit 1.x.
+
+### Features
+
+* **game-kit:** capacitor 9 peers and android sdk 37 fallbacks ([#60](https://github.com/CoderizeHQ/packages/issues/60)) ([daa8960](https://github.com/CoderizeHQ/packages/commit/daa89606d7d6431116af30890c29fc3cfb03d217))
+
 ## 1.0.0 (2026-11-24)
 
 
