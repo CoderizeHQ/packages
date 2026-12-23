@@ -20,8 +20,8 @@ release of this package. Renovate merges minor and patch releases by itself and 
 app changes API version without a person reading the changelog and testing a checkout first.
 
 Without a pin, stripe-node does not use the account's Dashboard version: it sends the version its own release
-was built against. stripe 23.0 moved that default to `2026-09-30.endive`, 23.1 to `2026-10-28.endive` and 23.2 to
-`2026-11-18.endive`, so an unpinned client is already on endive.
+was built against. stripe 23.0 moved that default to `2026-09-30.endive`, 23.1 to `2026-10-28.endive`, 23.2 to
+`2026-11-18.endive` and 23.4 to `2026-12-16.endive`, so an unpinned client is already on endive.
 
 ## Upgrading from 1.x
 
