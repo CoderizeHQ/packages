@@ -2,6 +2,13 @@
 
 Moved here from CoderizeDEV/coderize-platform (`packages/stripe` at c60309c) and renamed `@coderizehq/stripe`. The entries from 2.3.1 down are `@coderize/stripe`'s, released from that repo with Changesets; its git history stays there.
 
+## [3.1.0](https://github.com/CoderizeHQ/packages/compare/stripe-v3.0.0...stripe-v3.1.0) (2026-12-23)
+
+
+### Features
+
+* **stripe:** review the 2026-12-16.endive SDK default ([#65](https://github.com/CoderizeHQ/packages/issues/65)) ([46d7406](https://github.com/CoderizeHQ/packages/commit/46d7406557fab686ecb71f2b807f55c50834e6cc))
+
 ## 3.0.0 (2026-11-24)
 
 
