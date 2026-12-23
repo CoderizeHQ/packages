@@ -59,4 +59,19 @@ export const REVIEWED_SDK_DEFAULTS = Object.freeze([
       'fingerprint, a standard error code for blocked account creation), so the pin stays 2026-10-28.endive. ' +
       'https://docs.stripe.com/changelog',
   }),
+  Object.freeze({
+    version: '2026-12-16.endive',
+    sdk: 'stripe 23.4.0',
+    reviewed: '2026-12-23',
+    decision: 'declined',
+    notes:
+      'No GA breaking changes: the breaking 12-16 rows (Treasury hosted regulatory receipt URL moving to ' +
+      'Transactions, Terminal reader device health, the Signals API preview, the Currency Conversions API) are ' +
+      'in the preview train. The rest is additive (Wero as a payment method, Arabic and Hebrew Checkout locales, ' +
+      'Subscription collection_details, a billing_cycle_anchor_invalid_timestamp error code, Dispute ' +
+      'appeal_method and Klarna dispute_id, us_bank_account.token, Pix bank transaction and QR code fields GA, ' +
+      'Balance Settings settlement currencies, Billing Portal browser_binding, the Signals API and Terminal ' +
+      'deploy API GA, Accounts v2 reject and unreject, semantic events) and none of the fields the readers or ' +
+      'createStripe use moved, so the pin stays 2026-10-28.endive. https://docs.stripe.com/changelog',
+  }),
 ])
