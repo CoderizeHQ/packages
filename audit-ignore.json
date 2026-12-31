@@ -1,0 +1,7 @@
+[
+  {
+    "id": "GHSA-ph72-6qx5-m2gq",
+    "reason": "glob 14 arrives through @sentry/bundler-plugins 11.29.0; the fix exists only in glob 15.0.5, a major with breaking changes, and @fastify/static and @sentry/bundler-plugins still require glob 14 in their latest releases. The flaw needs an ignore pattern used with includeChildMatches: false, and none of these packages sets that option (checked in their published code on 2026-12-31). Accepted by James on 2026-12-31. Remove when they move to glob 15.",
+    "expires": "2027-01-31"
+  }
+]
