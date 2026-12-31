@@ -2,3 +2,4 @@ packages:
   - packages/*
 overrides:
   'minimatch@>=11.0.0 <11.0.25': '^11.0.25' # GHSA-p9q2-3w37-w9wr
+  'glob@>=14.0.0 <14.0.9': '^14.0.9' # GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553
